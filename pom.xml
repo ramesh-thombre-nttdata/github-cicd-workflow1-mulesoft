@@ -3,14 +3,14 @@
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>23e266c6-fe6d-4e6c-b8d3-d42b6da1d764</groupId>
 	<artifactId>github-cicd-workflow1-mulesoft</artifactId>
-	<version>1.0.6</version>
+	<version>1.0.7</version>
 	<packaging>mule-application</packaging>
 	<name>github-cicd-workflow1-mulesoft</name>
 
 	<properties>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-
+		<maven.compiler.release>17</maven.compiler.release>
 		<app.runtime>4.9.0</app.runtime>
 		<mule.maven.plugin.version>4.10.1</mule.maven.plugin.version>
 	</properties>
