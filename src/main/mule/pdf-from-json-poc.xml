@@ -41,9 +41,9 @@ output application/json
 }]]]></ee:set-payload>
 			</ee:message>
 		</ee:transform>
-		<java:invoke-static method="makePdf(java.lang.String)" doc:name="Invoke static" doc:id="30ff8652-4d61-4b8b-bb36-d0dbdc3b4041" class="com.blend.research.CreatePdfWithTextDemo" outputEncoding="UTF-8">
-			<java:args ><![CDATA[#[{text: write(payload,"application/json")}]]]></java:args>
-		</java:invoke-static>
+		<!-- [STUDIO:"Invoke static"]<java:invoke-static method="makePdf(java.lang.String)" doc:name="Invoke static" doc:id="30ff8652-4d61-4b8b-bb36-d0dbdc3b4041" class="com.blend.research.CreatePdfWithTextDemo" outputEncoding="UTF-8">
+			<java:args ><![CDATA[#[{text: write(payload,"application/json")}&#93;&#93;&#93;></java:args>
+		</java:invoke-static> [STUDIO] -->
 		<file:write doc:name="Write" doc:id="320ab222-6a99-4800-977d-a63621e46214" path="${app.home}/test.pdf" />
 		<ee:transform doc:name="Transform Message" doc:id="72956196-97cf-4ba6-b08e-1a3ab77d3ccf" >
 			<ee:message >
