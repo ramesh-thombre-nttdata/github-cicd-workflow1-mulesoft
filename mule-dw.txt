@@ -1,0 +1,1001 @@
+In DataWeave, mapObject is used to iterate over an object's key-value pairs, while match/case can apply different transformations depending on the key or value.
+1. mapObject and match/case
+Input:
+{
+  "firstName": "RAMESH",
+  "lastName": "THOMBRE",
+  "age": 33,
+  "status": "active"
+}
+
+Output:
+{
+  "firstName": "RAMESH",
+  "lastName": "THOMBRE",
+  "age": 33,
+  "status": "active"
+}
+
+Solution1:
+%dw 2.0
+output application/json
+import mapLeafValues from dw::util::Tree
+---
+payload mapLeafValues ((value, path) -> upper(value))
+
+Solution2: matching based on key
+%dw 2.0
+output application/json
+---
+payload mapObject ((value, key, index) -> 
+    (key): key as String match {
+       case "firstName" -> upper(value) 
+       case "lastName" -> upper(value)
+       case "age" -> value + 2
+       else -> value
+    }
+)
+=============
+matching based on value: You can also use match against the value rather than the key
+Input:
+{
+  "name": "Ramesh",
+  "status": "ACTIVE",
+  "department": "IT"
+}
+
+OutputL
+{
+  "name": "Ramesh",
+  "status": "User is active",
+  "department": "IT"
+}
+
+Solution1:
+%dw 2.0
+output application/json
+---
+payload mapObject ((value, key, index) -> 
+    (key): value match {
+       case "ACTIVE" -> "User is active" 
+       case "INACTIVE" -> "User is inactive"
+       else -> value
+    }
+)
+=============
+Rename fields dynamically
+Input:
+{
+  "customer_id": "C1001",
+  "first_name": "Ramesh",
+  "email_address": "ramesh@example.com",
+  "account_status": "A"
+}
+Output:
+{
+  "customerId": "C1001",
+  "firstName": "Ramesh",
+  "email": "ramesh@example.com",
+  "status": "Active"
+}
+Solution1:
+%dw 2.0
+output application/json
+---
+payload mapObject ((value, key, index) -> 
+    key match {
+       case "customer_id" -> {customerId:value} 
+       case "first_name" -> {firstName:value}
+       case "email_address" -> {email:value}
+       case "account_status" -> {status:value match {
+                case "A" -> "Active"
+                case "I" -> "Inactive"
+                case "S" -> "Suspended"
+                else -> "Unknown"
+            }}
+       else -> { (key): value }
+    }
+)
+====================
+Input:
+["a:b", "c:d"]
+Output:
+[
+  {
+    "a": "b"
+  },
+  {
+    "c": "d"
+  }
+]
+Solution1:
+%dw 2.0
+output application/json
+---
+payload map ((item, index) -> 
+    ((item splitBy  ":")[0]): (item splitBy  ":")[1]
+)
+=================
+Input:
+[
+  {
+    "a": "b",
+    "c": "d"
+  }
+]
+Output:
+[
+  {"a": "b"},
+  {"c": "d"}
+]
+Solution1:
+%dw 2.0
+output application/json
+---
+payload flatMap ((item, index) -> item pluck ((value, key, index1) -> (key): value ))
+
+Iterates over each item in an array and flattens the results.
+
+Instead of returning an array of arrays (as map does when you iterate over the values within an input like [ [1,2], [3,4] ]), flatMap returns a flattened array that looks like this: [1, 2, 3, 4]. flatMap is similar to flatten, but flatten only acts on the values of the arrays, while flatMap can act on values and indices of items in the array.
+============
+Input:
+{
+  "a": "b",
+  "c": "d"
+}
+Output:
+[
+  {
+    "a": "b"
+  },
+  {
+    "c": "d"
+  }
+]
+Solution1:
+%dw 2.0
+output application/json
+---
+payload pluck ((value, key, index) -> (key): value )
+
+================
+counts the occurences of of characters
+input: ["a","b","c","a","ab","b","a", "ab"]
+output: {"a":"3","b":"2","c":"1","ab":"2"}
+Solution1:
+groups identical values:
+calculates the size of each group.
+%dw 2.0
+output application/json
+---
+(payload groupBy $) mapObject ((value, key, index) -> (key): sizeOf(value))
+======================
+reduce() function:
+reduce is one of the most powerful DataWeave functions that takes an Array and processes its elements one by one to produce a single final result. because it can produce a Number, String, Array, Object, or a complex accumulator depending on the problem.
+The most important idea is that whatever your expression returns becomes acc for the next iteration.
+1. Sum all numbers
+%dw 2.0
+output application/json
+---
+[10, 20, 30, 40] reduce ((item, acc=0) -> item + acc )
+
+2. Find maximum value
+Input:
+[10, 50, 20, 80, 30]
+Output:
+80
+Solution1:
+%dw 2.0
+output application/json
+---
+payload reduce ((item, acc=10) -> 
+    if(item > acc) item else acc
+)
+
+3. Count occurrences of each value
+Input: ["a","b","c","a","ab","b","a","ab"]
+Output:
+{
+  "c": 1,
+  "b": 2,
+  "a": 3,
+  "ab": 2
+}
+Solution1:
+%dw 2.0
+output application/json
+---
+payload reduce ((item, acc = {}) ->
+    (acc-item) ++ {
+        (item): (acc[item] default 0) + 1
+    }
+)
+
+Solution2:
+%dw 2.0
+output application/json
+
+var input = ["a","b","c","a","ab","b","a","ab"]
+
+---
+(input groupBy $)
+    mapObject ((values, key) ->
+        (key): sizeOf(values)
+)
+================
+4. you want only even numbers.
+Input: [1,2,3,4,5]
+Output: [2,4]
+Solution1:
+%dw 2.0
+output application/json
+---
+payload reduce ((item, acc = []) ->
+   if(isEven(item)) acc ++ [item] else acc
+)
+================
+5. Remove duplicates
+Input: ["a", "b", "a", "c", "b", "d"]
+Output: ["a", "b", "c", "d"]
+Solution1:
+%dw 2.0
+output application/json
+---
+payload reduce ((item, acc = []) ->
+   if(acc contains item) acc else acc ++ [item]
+)
+for production code distinctBy would normally be simpler, but this is useful for understanding reduce.
+=================
+Input: ["a","b","c"]
+Output: 
+{
+  "a":"A",
+  "b":"B",
+  "c":"C"
+}
+Solution1:
+%dw 2.0
+output application/json
+---
+payload reduce ((item, acc = {}) ->
+   acc ++ {(item): upper(item)}
+)
+==============
+6. Convert array to object
+Input:
+[
+  {"key": "name", "value": "Ramesh"},
+  {"key": "city", "value": "Pune"},
+  {"key": "role", "value": "Engineer"}
+]
+Output:
+{
+  "name": "Ramesh",
+  "city": "Pune",
+  "role": "Engineer"
+}
+Solution1:
+[
+  {"key": "name", "value": "Ramesh"},
+  {"key": "city", "value": "Pune"},
+  {"key": "role", "value": "Engineer"}
+]
+
+7. Filter using reduce
+Input: [10, 15, 20, 25, 30]
+Output: Requirement: Keep only numbers greater than 20.
+Solution1:
+%dw 2.0
+output application/json
+---
+payload reduce ((item, acc = []) ->
+    if(item > 20) acc ++ [item] else acc
+)
+
+Solution2:
+ %dw 2.0
+output application/json
+---
+payload filter ((item, index) -> item > 20 )
+==============
+8. Group objects by a field
+Input:
+[
+  {"name":"John", "department":"IT"},
+  {"name":"David", "department":"HR"},
+  {"name":"Ramesh", "department":"IT"},
+  {"name":"Sarah", "department":"HR"},
+  {"name":"Mike", "department":"Finance"}
+]
+Output:
+{
+  "IT": [
+    {
+      "name": "John",
+      "department": "IT"
+    },
+    {
+      "name": "Ramesh",
+      "department": "IT"
+    }
+  ],
+  "HR": [
+    {
+      "name": "David",
+      "department": "HR"
+    },
+    {
+      "name": "Sarah",
+      "department": "HR"
+    }
+  ],
+  "Finance": [
+    {
+      "name": "Mike",
+      "department": "Finance"
+    }
+  ]
+}
+
+Solution1:
+%dw 2.0
+output application/json
+---
+payload reduce ((item, acc = {}) ->
+    (acc - item.department) ++ {
+        (item.department):
+            (acc[item.department] default []) ++ [item]
+    }
+)
+=============
+9. Calculate total amount from objects
+Input:
+[
+  {"product":"Laptop", "price":50000, "quantity":2},
+  {"product":"Mouse", "price":1000, "quantity":3},
+  {"product":"Keyboard", "price":2000, "quantity":2}
+]
+Output: 107000
+Solution1:
+%dw 2.0
+output application/json
+---
+payload reduce ((item, acc = 0) ->
+    acc + (item.price * item.quantity)
+)
+=========
+10. Split records into two arrays
+Suppose you want active and inactive employees separately.
+Input: 
+[
+  {"id":1, "name":"A", "status":"ACTIVE"},
+  {"id":2, "name":"B", "status":"INACTIVE"},
+  {"id":3, "name":"C", "status":"ACTIVE"},
+  {"id":4, "name":"D", "status":"INACTIVE"}
+]
+Output:
+{
+  "active": [
+    {
+      "id": 1,
+      "name": "A",
+      "status": "ACTIVE"
+    },
+    {
+      "id": 3,
+      "name": "C",
+      "status": "ACTIVE"
+    }
+  ],
+  "inactive": [
+    {
+      "id": 2,
+      "name": "B",
+      "status": "INACTIVE"
+    },
+    {
+      "id": 4,
+      "name": "D",
+      "status": "INACTIVE"
+    }
+  ]
+}
+Solution1:
+%dw 2.0
+output application/json
+---
+payload reduce ((item, acc = {
+    active: [],
+    inactive: []
+}) ->
+    if (item.status == "ACTIVE")
+        {
+            active: acc.active ++ [item],
+            inactive: acc.inactive
+        }
+    else
+        {
+            active: acc.active,
+            inactive: acc.inactive ++ [item]
+        }
+)
+==============
+11. Calculate multiple statistics in one iteration
+Input: [10, 20, 30, 40, 50]
+Output: 
+{
+  "sum": 150,
+  "count": 5,
+  "max": 50,
+  "min": 10
+}
+Solution1:
+%dw 2.0
+output application/json
+---
+payload reduce ((item, acc = {
+    sum: 0,
+    count: 0,
+    max: null,
+    min: null
+}) -> {
+    sum: acc.sum + item,
+    count: acc.count + 1,
+    max: if (acc.max == null or item > acc.max) item else acc.max,
+    min: if (acc.min == null or item < acc.min) item else acc.min
+})
+===========
+12. Flatten nested arrays using reduce
+Input:
+[
+  [1, 2],
+  [3, 4],
+  [5, 6]
+]
+Output: [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6
+]
+Solution1:
+%dw 2.0
+output application/json
+---
+payload reduce ((item, acc = []) ->
+    acc ++ item
+)
+==============
+13. Find duplicate objects by ID
+Input:
+[
+  {"id":"1", "name":"Hemant"},
+  {"id":"1", "name":"Hemant"},
+  {"id":"2", "name":"Singh"},
+  {"id":"3", "name":"John"},
+  {"id":"2", "name":"Singh"}
+]
+Output:
+{
+  "seen": [
+    "1",
+    "2",
+    "3"
+  ],
+  "duplicates": [
+    {
+      "id": "1",
+      "name": "Hemant"
+    },
+    {
+      "id": "2",
+      "name": "Singh"
+    }
+  ]
+}
+Solution1:
+%dw 2.0
+output application/json
+---
+payload reduce ((item, acc = {
+    seen: [],
+    duplicates: []
+}) ->
+    if (acc.seen contains item.id)
+        {
+            seen: acc.seen,
+            duplicates: acc.duplicates ++ [item]
+        }
+    else
+        {
+            seen: acc.seen ++ [item.id],
+            duplicates: acc.duplicates
+        }
+)
+================
+Input:
+{
+  "a": "b",
+  "a1": "b1",
+  "a2": {
+    "a": "b",
+    "a1": "b1",
+    "a2": "b2"
+  }
+}
+Output:
+%dw 2.0
+output application/json
+import mapLeafValues from dw::util::Tree
+---
+payload mapLeafValues ((value, path) -> value ++ "-V")
+Solution1:
+{
+  "a": "b-V",
+  "a1": "b1-V",
+  "a2": {
+    "a": "b-V",
+    "a1": "b1-V",
+    "a2": "b2-V"
+  }
+}
+
+Solution2:
+%dw 2.0
+output application/json
+
+fun appendV(obj) =
+    obj mapObject ((value, key) ->
+        (key):
+            if (value is Object)
+                appendV(value)
+            else
+                value ++ "-V"
+    )
+
+---
+appendV(payload)
+============
+update: This update function updates a field in an object with the specified string value.
+- update ... with from dw::util::Values is useful when the path is dynamic (a variable index or key). 
+- The native update { case ... } is better for fixed paths and multiple changes at once.
+- Both return a new value. The original payload is never mutated.
+1. update single fields
+Input:
+[
+  {
+    "SAP": "1",
+    "trans": 0,
+    "name": "A",
+    "price": 10
+  },
+  {
+    "SAP": "2",
+    "trans": 0,
+    "name": "B",
+    "price": 20
+  },
+  {
+    "SAP": "3",
+    "trans": 0,
+    "name": "C",
+    "price": 30
+  }
+]
+Output:
+[
+  {
+    "SAP": "1",
+    "trans": 0,
+    "name": "A",
+    "price": 10
+  },
+  {
+    "SAP": "2",
+    "trans": 1,
+    "name": "B",
+    "price": 20
+  },
+  {
+    "SAP": "3",
+    "trans": 0,
+    "name": "C",
+    "price": 30
+  }
+]
+Solution1:
+%dw 2.0
+import firstWith from dw::core::Arrays
+import update from dw::util::Values
+output application/json
+---
+do {
+    var req = payload firstWith ((item, index) -> item.SAP == "2")
+    ---
+    payload update (indexOf(payload, req)) with (req update ("trans") with 1)
+}
+
+=================
+2. Update multiple fields of the matched item
+Input:
+[
+  {
+    "SAP": "1",
+    "trans": 0,
+    "name": "A",
+    "price": 10
+  },
+  {
+    "SAP": "2",
+    "trans": 0,
+    "name": "B",
+    "price": 20
+  },
+  {
+    "SAP": "3",
+    "trans": 0,
+    "name": "C",
+    "price": 30
+  }
+]
+Output:
+[
+  {
+    "SAP": "1",
+    "trans": 0,
+    "name": "A",
+    "price": 10
+  },
+  {
+    "SAP": "2",
+    "trans": 1,
+    "name": "B-updated",
+    "price": 20
+  },
+  {
+    "SAP": "3",
+    "trans": 0,
+    "name": "C",
+    "price": 30
+  }
+]
+Solution1:
+%dw 2.0
+import firstWith from dw::core::Arrays
+import update from dw::util::Values
+output application/json
+---
+do {
+    var req = payload firstWith ((item) -> item.SAP == "2")
+    var updatedReq = req update "trans" with 1 update "name" with "B-updated"
+    ---
+    payload update (indexOf(payload, req)) with updatedReq
+}
+===========
+3. Native update operator: update the matching element only
+Input:
+[
+  {
+    "SAP": "1",
+    "trans": 0,
+    "name": "A",
+    "price": 10
+  },
+  {
+    "SAP": "2",
+    "trans": 0,
+    "name": "B",
+    "price": 20
+  },
+  {
+    "SAP": "3",
+    "trans": 0,
+    "name": "C",
+    "price": 30
+  }
+]
+Output:
+[
+  {
+    "SAP": "1",
+    "trans": 0,
+    "name": "A",
+    "price": 10
+  },
+  {
+    "SAP": "2",
+    "trans": 1,
+    "name": "B",
+    "price": 25
+  },
+  {
+    "SAP": "3",
+    "trans": 0,
+    "name": "C",
+    "price": 30
+  }
+]
+Solution1:
+%dw 2.0
+import firstWith from dw::core::Arrays
+import update from dw::util::Values
+output application/json
+---
+do {
+    var idx = payload.SAP indexOf "2"
+    ---
+    payload update {
+        case item at [idx] -> item update {
+            case .trans -> 1
+            case .price -> item.price + 5
+        }
+    }
+}
+==============
+4. Native update: change a nested field, adding it if missing (!)
+Input:
+{
+    id: 100,
+    customer: { name: "John" },
+    items: [{ sku: "X1", qty: 1 }]
+}
+Output:
+{
+  "id": 100,
+  "customer": {
+    "name": "JOHN"
+  },
+  "items": [
+    {
+      "sku": "X1",
+      "qty": 5
+    }
+  ],
+  "status": "SHIPPED"
+}
+Solution1:
+%dw 2.0
+import firstWith from dw::core::Arrays
+import update from dw::util::Values
+output application/json
+var order = {
+    id: 100,
+    customer: { name: "John" },
+    items: [{ sku: "X1", qty: 1 }]
+}
+---
+do {
+    var newStatus = "SHIPPED"
+    ---
+    order update {
+        case .customer.name -> upper(order.customer.name)
+        case .status! -> newStatus          // creates "status" if absent
+        case .items[0].qty -> 5
+    }
+}
+=============
+5. Conditional update inside do
+Input:
+[
+  {
+    "SAP": "1",
+    "trans": 0,
+    "name": "A",
+    "price": 10
+  },
+  {
+    "SAP": "2",
+    "trans": 0,
+    "name": "B",
+    "price": 20
+  },
+  {
+    "SAP": "3",
+    "trans": 0,
+    "name": "C",
+    "price": 30
+  }
+]
+Output:
+[
+  {
+    "SAP": "1",
+    "trans": 0,
+    "name": "A",
+    "price": 10
+  },
+  {
+    "SAP": "2",
+    "trans": 1,
+    "name": "B",
+    "price": 20
+  },
+  {
+    "SAP": "3",
+    "trans": 0,
+    "name": "C",
+    "price": 30
+  }
+]
+Solution1:
+%dw 2.0
+import firstWith from dw::core::Arrays
+import update from dw::util::Values
+output application/json
+---
+do {
+    var req = payload firstWith ((item) -> item.SAP == "2")
+    var flag = if (req.price > 15) 1 else 0
+    ---
+    payload update (indexOf(payload, req)) with (req update "trans" with flag)
+}
+============
+6. Update every element (map + update)
+Input:
+[
+  {
+    "SAP": "1",
+    "trans": 0,
+    "name": "A",
+    "price": 10
+  },
+  {
+    "SAP": "2",
+    "trans": 0,
+    "name": "B",
+    "price": 20
+  },
+  {
+    "SAP": "3",
+    "trans": 0,
+    "name": "C",
+    "price": 30
+  }
+]
+Output:
+[
+  {
+    "SAP": "1",
+    "trans": 1,
+    "name": "A",
+    "price": 10
+  },
+  {
+    "SAP": "2",
+    "trans": 0,
+    "name": "B",
+    "price": 20
+  },
+  {
+    "SAP": "3",
+    "trans": 1,
+    "name": "C",
+    "price": 30
+  }
+]
+Solution1:
+%dw 2.0
+import firstWith from dw::core::Arrays
+import update from dw::util::Values
+output application/json
+---
+do {
+    var ids = ["1", "3"]
+    ---
+    payload map ((item) ->
+        if (ids contains item.SAP)
+            item update "trans" with 1
+        else item
+    )
+}
+================
+updates all the fields in array of objects.
+%dw 2.0
+import firstWith from dw::core::Arrays
+import update from dw::util::Values
+output application/json
+---
+[{role: "a", name: "spiderman"}, {role: "b", name: "batman"}] update "role" with "Super Hero"
+Output:
+[
+  {
+    "role": "Super Hero",
+    "name": "spiderman"
+  },
+  {
+    "role": "Super Hero",
+    "name": "batman"
+  }
+]
+===================
+Does anyone have idea on Mule API's to get the utilization information of Memory , CPU, and thread count and to integrate with some external system to alert the team with utilization information.
+https://anypoint.mulesoft.com/exchange/portals/anypoint-platform/f1e97bc6-315a-4490-82a7-23abe036327a.anypoint-platform/cloudhub-api/
+==============
+I want to add an attachment to a record. 
+Can someone please suggest how we can insert using netsuite connector 
+Like what should be the dw script written in transform msg to add the attachment.
+requirement is to attach files to a particular record in netsuite
+Solution1:
+use Add Connector and use type as File, providing the below sample dwl as attach request
+[1:03 PM]%dw 2.0
+output application/xml
+ns ns0 urn:messages.platform.webservices.netsuite.com
+ns ns01 urn:filecabinet.documents.webservices.netsuite.com
+ns xsi http://www.w3.org/2001/XMLSchema-instance
+ns ns02 urn:core.platform.webservices.netsuite.com
+ns ns03 urn:types.filecabinet.documents.webservices.netsuite.com
+---
+{
+	ns0#add: {
+		ns0#record @("xmlns:ns01": ns01, xsi#"type": "ns01:File"): {
+			ns01#name: payload.payload.records[0].Title ++".pdf",
+			ns01#attachFrom @(xsi#"type": "ns03:FileAttachFrom"):  "_web",
+			ns01#fileType @(xsi#"type": "ns03:MediaType"): "_PDF",
+			ns01#content: payload.payload.records[0].VersionData,
+			ns01#folder @(internalId: -14 , xsi#"type": "ns01:RecordRef"): {}
+		}
+	}
+}[1:06 PM]This is basically to upload the files to Netsuite internal folder.Once this process is completed, attach the file to your SupportCase RecordType using Attach connector providing Attach ref type as AttachBasicReference.
+- 
+Attach connector pls?Suraj Sugunan  [2:11 PM]
+%dw 2.0
+output application/xml
+ns ns0 urn:messages.platform.webservices.netsuite.com
+ns ns01 urn:core.platform.webservices.netsuite.com
+ns ns02 urn:sales.transactions.webservices.netsuite.com
+---
+{
+	ns0#attach: {
+		ns0#attachReference @("xmlns:ns01": ns01,xsi#"type": "ns01:AttachBasicReference"): {
+			ns01#attachTo @(internalId: <<internalId of Supportusecase record>>,"type": "invoice",xsi#"type": "ns01:RecordRef"): {
+			},
+			ns01#attachedRecord @(internalId: <<internalId of Add File operation>>","type": "file",xsi#"type": "ns01:RecordRef"): {
+			}
+		}
+	}
+}
+==========
+%dw 2.0
+import replaceAll from dw::core::Strings
+output text/csv quoteValues=true, escape="", lineSeparator = '\r\n'
+---
+ vars.result map ((item, index) ->{
+    "Encounter_Unique_ID__c": item.Encounter_Unique_ID__c,
+    "Is_Billing_Required_Picklist__c": item.Is_Billing_Required_Picklist__c,
+    "Is_Submitted_to_RCM__c": item.Is_Submitted_to_RCM__c
+}
+)
+========
+Input:
+<users>
+  <user>
+    <name>Phoebe</name>
+    <language>French</language>
+  </user>
+  <user>
+    <name>Joey</name>
+    <language>English</language>
+  </user>
+</users>
+Output:
+<?xml version='1.0' encoding='UTF-8'?>
+<users>
+  <user>
+    <name>Phoebe</name>
+    <language>French</language>
+  </user>
+  <user>
+    <name>Joey</name>
+    <language>Gibberish</language>
+  </user>
+</users>
+Solution1:
+%dw 2.0
+import firstWith from dw::core::Arrays
+import update from dw::util::Values
+output application/xml
+---
+payload update ["users", "user", "language"] with (if ($ == "English") "Gibberish" else $)
+============
